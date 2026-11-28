@@ -1,7 +1,9 @@
+from transformers import AutoTokenizer
+from openai import OpenAI
+import dotenv
 import os
 from urllib import response
-import dotenv
-from openai import OpenAI
+import time
 
 dotenv.load_dotenv()
 
@@ -26,17 +28,32 @@ class Chatbot:
         response = self.llm.chat.completions.create(
             model="openai/gpt-oss-20b",
             messages=self.messages,
-        )
-        response_text = response.choices[0].message.content
+            stream=True,)
+        response_text = ""
+        for chunk in response:
+            if chunk.choices:
+                delta = chunk.choices[0].delta.content
+
+            if delta:
+                print(delta, end="", flush=True)
+                response_text += delta
+                time.sleep(0.05)
+
+            if chunk.usage:
+                self.total_tokens += chunk.usage.total_tokens
+                self.input_tokens += chunk.usage.prompt_tokens
+                self.output_tokens += chunk.usage.completion_tokens
+
+        print()
 
         self.messages.append({"role": "assistant", "content": response_text})
 
-        self.total_tokens += response.usage.total_tokens
-        self.input_tokens += response.usage.prompt_tokens
-        self.output_tokens += response.usage.completion_tokens
         return response_text
 
     def chat(self):
+
+        encoding = AutoTokenizer.from_pretrained(
+            "meta-llama/Meta-Llama-3-8B-Instruct")
         while True:
             user_input = input(
                 "Ask something: (type \"q\" to quit): ").strip().lower()
@@ -45,8 +62,15 @@ class Chatbot:
                 print("Exiting the chatbot. Goodbye!")
                 break
 
-            bot_answer = self.bot(user_input)
-            print(bot_answer)
+            token_count = len(encoding.encode(user_input))
+            print(token_count)
+            if token_count > 10:
+                print("Your prompt exceeded the token limit")
+                continue
+            if self.total_tokens > 300:
+                print("Unfortunately, you have exceeded the total token limit for this session. Please start a new session to continue.")
+                break
+            self.bot(user_input)
 
     def report(self):
         for message in self.messages:
