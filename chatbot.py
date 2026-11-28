@@ -13,11 +13,13 @@ class Chatbot:
             base_url="https://api.groq.com/openai/v1"
         )
 
-        self.messages = [{"role": "system", "content": '''You are a helpful assistant. You will answer the user's questions to the best of your ability. 
-                If you don't know the answer, you will say "I don't know". 
+        self.messages = [{"role": "system", "content": '''You are a helpful assistant. You will answer the user's questions to the best of your ability.
+                If you don't know the answer, you will say "I don't know".
                 Your name is Bot_Adam. Introduce yourself in the first line'''}]
 
         self.total_tokens = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
 
     def bot(self, message):
         self.messages.append({"role": "user", "content": message})
@@ -30,7 +32,8 @@ class Chatbot:
         self.messages.append({"role": "assistant", "content": response_text})
 
         self.total_tokens += response.usage.total_tokens
-
+        self.input_tokens += response.usage.prompt_tokens
+        self.output_tokens += response.usage.completion_tokens
         return response_text
 
     def chat(self):
@@ -50,6 +53,8 @@ class Chatbot:
             print(message)
 
         print(f"Total tokens used: {self.total_tokens}")
+        print(
+            f"Estimated cost: ${(self.input_tokens*0.05+self.output_tokens*0.08) / 1_000_000:.4f}")
 
 
 def main():
